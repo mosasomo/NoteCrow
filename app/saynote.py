@@ -19,6 +19,7 @@ OPENWHISPR_PORT, OWN_PORT = 8178, 8190
 NOISE = {"", "you", "thank you", "thanks for watching", "bye", "blank audio"}
 
 server = None
+mic_open = False
 
 
 def draft():
@@ -225,10 +226,12 @@ def chunks(blocks):
 
 
 def microphone():
+    global mic_open
     import sounddevice as sd
     audio = queue.Queue()  # recording carries on while earlier speech is transcribed
     with sd.InputStream(samplerate=RATE, channels=1, blocksize=BLOCK, dtype="float32",
                         callback=lambda data, *_: audio.put(data[:, 0].copy())) as stream:
+        mic_open = True
         while stream.active:
             try:
                 yield audio.get(timeout=2)
@@ -259,6 +262,8 @@ def run():
                     if chunk is not None:
                         sound.put(chunk)
             except Exception as error:  # unplugged or changed microphone
+                global mic_open
+                mic_open = False
                 print("Microphone:", error)
                 time.sleep(5)
                 import sounddevice as sd

@@ -3,6 +3,7 @@ import json, os, secrets, subprocess, sys, tempfile, threading, webbrowser, winr
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import saynote
 import settings
 
 APP = Path(__file__).resolve().parent
@@ -66,7 +67,7 @@ def app_browser():
 
 def state():
     cfg = settings.load()
-    return {**cfg, "autostart": autostart(), "running": True,
+    return {**cfg, "autostart": autostart(), "running": saynote.mic_open,
             "ready": bool(settings.engine() and settings.model(cfg))}
 
 
