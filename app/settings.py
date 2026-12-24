@@ -1,4 +1,4 @@
-"""Settings, and where to find OpenWhispr's speech engine and models."""
+"""Settings, and where to find the speech engine and model (OpenWhispr's, or our own)."""
 import json
 import os
 from pathlib import Path
@@ -6,6 +6,10 @@ from pathlib import Path
 HOME = Path.home()
 CONFIG = Path(os.environ["APPDATA"]) / "SayNote" / "config.json"
 LISTENER_PORT = 8189
+SYSTEM32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
+# Where Say Note keeps its own downloads. The variables below are for testing.
+OWN = Path(os.environ.get("SAYNOTE_DATA") or Path(os.environ["LOCALAPPDATA"]) / "SayNote")
+USE_OPENWHISPR = not os.environ.get("SAYNOTE_STANDALONE")
 DEFAULTS = {
     "listening": True,
     "start_word": "note",
@@ -55,16 +59,21 @@ def engine():
     roots = [
         Path(os.environ["APPDATA"]) / "open-whispr" / "bin",
         Path(os.environ["LOCALAPPDATA"]) / "Programs" / "OpenWhispr" / "resources" / "bin",
-    ]
+    ] if USE_OPENWHISPR else []
     found = [p for root in roots for p in root.rglob("whisper-server*.exe")]
     # Graphics card builds first.
     found.sort(key=lambda p: 0 if "cuda" in p.name else 1 if "vulkan" in p.name else 2)
-    return found[0] if found else None
+    own = OWN / "engine" / "whisper-server.exe"
+    return found[0] if found else own if own.is_file() else None
 
 
 def model(cfg):
     if cfg["model"] and Path(cfg["model"]).is_file():
         return Path(cfg["model"])
-    found = list((HOME / ".cache" / "openwhispr" / "whisper-models").glob("ggml-*.bin"))
-    found.sort(key=lambda p: ("turbo" in p.name, p.stat().st_size), reverse=True)
-    return found[0] if found else None
+    folders = [HOME / ".cache" / "openwhispr" / "whisper-models"] if USE_OPENWHISPR else []
+    for folder in folders + [OWN / "models"]:
+        found = list(folder.glob("ggml-*.bin"))
+        if found:
+            found.sort(key=lambda p: ("turbo" in p.name, p.stat().st_size), reverse=True)
+            return found[0]
+    return None

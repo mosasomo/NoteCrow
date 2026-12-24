@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 import aicheck
+import download
 import settings
 
 cfg = settings.load()  # refreshed whenever the settings file changes
@@ -57,7 +58,7 @@ def engine_port():
             return port
     engine, model = settings.engine(), settings.model(cfg)
     if not engine or not model:
-        raise RuntimeError("OpenWhispr's local speech model was not found")
+        raise RuntimeError("The speech engine or model is missing")
     server = subprocess.Popen(
         [str(engine), "--model", str(model), "--host", "127.0.0.1", "--port", str(OWN_PORT)],
         cwd=engine.parent, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -258,7 +259,7 @@ def run():
 
     def record():
         while True:
-            if not cfg["listening"]:
+            if not cfg["listening"] or download.status["active"] or download.missing(cfg):
                 time.sleep(0.5)
                 continue
             try:
@@ -285,6 +286,7 @@ def run():
             cfg = settings.load()
 
     threading.Thread(target=watch_settings, daemon=True).start()
+    threading.Thread(target=download.ensure, args=(lambda: cfg,), daemon=True).start()
     threading.Thread(target=record, daemon=True).start()
     beep(600, 900)
     while True:

@@ -3,11 +3,16 @@
 Hands-free voice notes for Windows. Say **note**, talk for as long as you like, then say **end note**.
 Notes are added to `Notes.md`, with a blank line between them. Nothing takes focus from what you are doing.
 
-It runs on your PC, using the speech engine and model [OpenWhispr](https://openwhispr.com) already downloaded.
+Speech is transcribed on your PC. If [OpenWhispr](https://openwhispr.com) is installed, Say Note uses its engine and model.
+Otherwise it downloads its own on first run, from [whisper.cpp](https://github.com/ggml-org/whisper.cpp), and checks them.
+
+| Your PC | One-time download |
+|---|---|
+| NVIDIA graphics card | about 1.3 GB |
+| Anything else | about 200 MB (smaller model, more mistakes) |
 
 ## Install
-1. Install OpenWhispr and download a local Whisper model in it.
-2. Download `SayNote.exe`, put it where you want to keep it, and run it.
+Download `SayNote.exe`, put it where you want to keep it, and run it.
 
 It sits in the tray by the clock and starts with Windows. Right-click the icon for **Settings** or **Exit**.
 Windows may warn about an unknown publisher: choose **More info, Run anyway**.
@@ -31,7 +36,7 @@ Words outside a note are discarded. An unfinished note is kept in the notes fold
 - A forgotten note saves itself after 10 minutes of silence (adjustable).
 
 ## Uninstall
-Turn off **Start with Windows** in Settings, choose **Exit**, and delete the exe. Notes are kept.
+Turn off **Start with Windows** in Settings, choose **Exit**, and delete the exe and `%LOCALAPPDATA%\SayNote`. Notes are kept.
 
 ## Build
 With Python 3.10 or newer: `powershell -ExecutionPolicy Bypass -File build.ps1`

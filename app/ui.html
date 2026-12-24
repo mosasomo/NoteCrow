@@ -25,6 +25,8 @@
   input:checked { background: #e5322d !important; }
   input:checked::after { left: 14px !important; background: #fff !important; }
   .ready input::after { transition: left .15s; }
+  .row[hidden] { display: none; }
+  progress { width: 150px; accent-color: #e5322d; }
   #dot { width: 6px; height: 6px; border-radius: 50%; }
   #power { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: none; border: 1px solid rgba(255,255,255,.18); color: #5c5c5c; cursor: pointer; }
   #power.on { color: #fff; border-color: rgba(255,255,255,.5); box-shadow: 0 0 10px rgba(255,255,255,.2); }
@@ -37,6 +39,7 @@
   <h1>Say Note</h1><span id="dot"></span>
   <button id="power" title="Listening on or off"><svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button>
 </header>
+<div class="row" id="loading" hidden><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span id="loadtext"></span><progress id="bar" max="100"></progress></div>
 <hr>
 <h2>Words</h2>
 <label class="row" title="Say this to begin a note"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>Start<input type="text" id="start_word"></label>
@@ -75,8 +78,13 @@
     if (document.activeElement !== $("sense")) $("sense").value = toSlider(s.min_loudness);
     $("open").textContent = s.folder;
     $("open").title = "Open " + s.folder;
+    const d = s.download;
+    $("loading").hidden = s.ready && !d.active;
+    $("loadtext").textContent = d.error ? "Retrying soon" : "Downloading " + d.percent + "%";
+    $("loading").title = d.error || "One-time download of the speech engine and model";
+    $("bar").value = d.percent;
     $("power").className = s.listening ? "on" : "";
-    const [colour, tip] = !s.ready ? ["#e5322d", "OpenWhispr speech model not found"]
+    const [colour, tip] = !s.ready ? ["#e5322d", "Speech model not ready"]
       : !s.listening ? ["#5c5c5c", "Off"] : s.running ? ["#3ccf6e", "Listening"] : ["#f0a640", "Starting"];
     Object.assign($("dot").style, { background: colour, boxShadow: `0 0 6px ${colour}` });
     $("dot").title = tip;

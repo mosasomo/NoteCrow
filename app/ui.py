@@ -3,6 +3,7 @@ import json, os, secrets, subprocess, sys, tempfile, threading, webbrowser, winr
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import download
 import saynote
 import settings
 
@@ -68,7 +69,7 @@ def app_browser():
 def state():
     cfg = settings.load()
     return {**cfg, "autostart": autostart(), "running": saynote.mic_open,
-            "ready": bool(settings.engine() and settings.model(cfg))}
+            "ready": not download.missing(cfg), "download": download.status}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -118,6 +119,6 @@ def serve():
 def open_window(url):
     browser = app_browser()
     if browser:
-        subprocess.Popen([browser, f"--app={url}", "--window-size=380,710"])
+        subprocess.Popen([browser, f"--app={url}", "--window-size=380,740"])
     else:
         webbrowser.open(url)

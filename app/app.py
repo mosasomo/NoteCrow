@@ -38,6 +38,7 @@ def main():
         return
 
     import pystray
+    import download
     import icon
     import saynote
     import ui
@@ -63,8 +64,8 @@ def main():
 
     def ready(tray):
         tray.visible = True
-        if first_run:
-            ui.open_window(url)
+        if first_run or download.missing(settings.load()):
+            ui.open_window(url)  # shows the download progress
         shown = True
         import time
         while tray.visible:  # grey icon while listening is off
