@@ -119,6 +119,6 @@ def serve():
 def open_window(url):
     browser = app_browser()
     if browser:
-        subprocess.Popen([browser, f"--app={url}", "--window-size=380,780"])
+        subprocess.Popen([browser, f"--app={url}", "--window-size=400,760"])
     else:
         webbrowser.open(url)
