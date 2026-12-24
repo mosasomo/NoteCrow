@@ -11,6 +11,8 @@ Otherwise it downloads its own on first run, from [whisper.cpp](https://github.c
 | NVIDIA graphics card | about 1.3 GB |
 | Anything else | about 200 MB (smaller model, more mistakes) |
 
+<p align="center"><img src="docs/settings.png" width="380" alt="Say Note settings window"></p>
+
 ## Install
 Download `SayNote.exe`, put it where you want to keep it, and run it.
 
