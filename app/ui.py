@@ -1,9 +1,10 @@
 """The settings window: a tiny local web page shown in a browser app window."""
-import json, os, secrets, subprocess, sys, tempfile, threading, webbrowser, winreg
+import io, json, os, secrets, subprocess, sys, tempfile, threading, webbrowser, winreg
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import download
+import icon
 import saynote
 import settings
 
@@ -77,14 +78,18 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def reply(self, code, body, kind="application/json"):
-        data = body.encode()
+        data = body.encode() if isinstance(body, str) else body
         self.send_response(code)
-        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.send_header("Content-Type", kind if kind.startswith("image") else kind + "; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
 
     def do_GET(self):
+        if self.path == "/icon.png":
+            buf = io.BytesIO()
+            icon.image().save(buf, "PNG")
+            return self.reply(200, buf.getvalue(), "image/png")
         if self.path == f"/?t={TOKEN}":
             return self.reply(200, (APP / "ui.html").read_text(encoding="utf-8"), "text/html")
         if self.path == "/state" and self.headers.get("X-Token") == TOKEN:
