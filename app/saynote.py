@@ -5,7 +5,6 @@ written to disk, and words outside a note are thrown away.
 """
 import collections, io, json, os, queue, re, socket, subprocess, sys, threading, time
 import urllib.request, uuid, wave, winsound
-from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -123,27 +122,12 @@ def save(text):
     if not text:
         return
     text = text[0].upper() + text[1:]
-    words = " ".join(re.sub(r'[\\/:*?"<>|#^\[\]]', " ", text).split()[:6])[:60].rstrip(". ")
     folder = Path(cfg["folder"])
     folder.mkdir(parents=True, exist_ok=True)
-    if cfg["one_file"]:
-        path = folder / "Notes.md"
-        gap = "\n" if path.exists() and path.stat().st_size else ""
-        with path.open("a", encoding="utf-8") as f:
-            f.write(f"{gap}{text}\n")
-    else:
-        path = folder / f"{datetime.now():%Y-%m-%d %H-%M-%S} {words}.md"
-        path.write_text(text + "\n", encoding="utf-8")
-    if not cfg["openwhispr_copy"]:
-        return
-    try:  # also into OpenWhispr's Notes, when it is running
-        bridge = json.loads((HOME / ".openwhispr/cli-bridge.json").read_text())
-        urllib.request.urlopen(urllib.request.Request(
-            f"http://127.0.0.1:{bridge['port']}/v1/notes/create",
-            json.dumps({"title": words or "Voice note", "content": text}).encode(),
-            {"Authorization": f"Bearer {bridge['token']}", "Content-Type": "application/json"}), timeout=10)
-    except (OSError, ValueError, KeyError):
-        pass
+    path = folder / "Notes.md"
+    gap = "\n" if path.exists() and path.stat().st_size else ""
+    with path.open("a", encoding="utf-8") as f:
+        f.write(f"{gap}{text}\n")
 
 
 class Notes:

@@ -12,10 +12,8 @@ DEFAULTS = {
     "end_phrase": "end note",
     "folder": str(HOME / "Documents" / "Voice Notes"),
     "language": "en",
-    "one_file": True,  # False: a new file for every note
     "popups": True,
     "beeps": True,
-    "openwhispr_copy": True,
     "min_loudness": 0.005,
     "pause_seconds": 0.8,
     "forgotten_minutes": 10,

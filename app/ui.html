@@ -30,7 +30,8 @@
   #power.on { color: #fff; border-color: rgba(255,255,255,.5); box-shadow: 0 0 10px rgba(255,255,255,.2); }
   .link { background: none; border: 0; padding: 0; cursor: pointer; color: #9a9a9a; max-width: 190px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .link:hover { color: #f2f2f2; }
-  .row > #open { margin-left: 0; color: inherit; }
+  .end { display: flex; align-items: center; gap: 10px; }
+  .end svg { display: block; }
 </style>
 <header>
   <h1>Say Note</h1><span id="dot"></span>
@@ -41,13 +42,12 @@
 <label class="row" title="Say this to begin a note"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>Start<input type="text" id="start_word"></label>
 <label class="row" title="Say this to save the note"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>End<input type="text" id="end_phrase"></label>
 <label class="row" title="The language you speak"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Language
-  <select id="language"><option value="en">English</option><option value="auto">Auto</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="pt">Português</option><option value="ar">العربية</option><option value="hi">हिन्दी</option><option value="ja">日本語</option><option value="zh">中文</option></select></label>
+  <select id="language"><option value="auto">Auto-detect</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="pt">Português</option><option value="ar">العربية</option><option value="hi">हिन्दी</option><option value="ja">日本語</option><option value="zh">中文</option></select></label>
 <hr>
 <h2>Notes</h2>
-<div class="row" title="Where notes are saved"><svg viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>Folder<button class="link" id="folder"></button></div>
-<div class="row" title="Show the saved notes"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg><button class="link" id="open">Open folder</button></div>
-<label class="row" title="Keep every note in Notes.md, with a blank line between"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg>One file<input type="checkbox" id="one_file"></label>
-<label class="row" title="Also add each note to OpenWhispr's Notes"><svg viewBox="0 0 24 24"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg>OpenWhispr copy<input type="checkbox" id="openwhispr_copy"></label>
+<div class="row"><svg viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>Folder<span class="end"><button class="link" id="open"></button><button class="link" id="folder" title="Change folder" aria-label="Change folder"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg></button></span></div>
+<label class="row" title="An unfinished note saves itself after this much silence"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Auto-save
+  <select id="forgotten_minutes"><option value="1">1 minute</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label>
 <hr>
 <h2>Feedback</h2>
 <label class="row" title="Windows notification when a note starts and saves"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>Popups<input type="checkbox" id="popups"></label>
@@ -69,11 +69,11 @@
   }
   function show(s) {
     cfg = s;
-    for (const id of ["start_word", "end_phrase", "language"]) if (document.activeElement !== $(id)) $(id).value = s[id];
-    for (const id of ["one_file", "popups", "beeps", "openwhispr_copy", "autostart"]) $(id).checked = s[id];
+    for (const id of ["start_word", "end_phrase", "language", "forgotten_minutes"]) if (document.activeElement !== $(id)) $(id).value = s[id];
+    for (const id of ["popups", "beeps", "autostart"]) $(id).checked = s[id];
     if (document.activeElement !== $("sense")) $("sense").value = toSlider(s.min_loudness);
-    $("folder").textContent = s.folder;
-    $("folder").title = s.folder;
+    $("open").textContent = s.folder;
+    $("open").title = "Open " + s.folder;
     $("power").className = s.listening ? "on" : "";
     const [colour, tip] = !s.ready ? ["#e5322d", "OpenWhispr speech model not found"]
       : !s.listening ? ["#5c5c5c", "Off"] : s.running ? ["#3ccf6e", "Listening"] : ["#f0a640", "Starting"];
@@ -81,7 +81,8 @@
     $("dot").title = tip;
   }
   for (const id of ["start_word", "end_phrase", "language"]) $(id).onchange = e => call("/save", { [id]: e.target.value.trim() });
-  for (const id of ["one_file", "popups", "beeps", "openwhispr_copy", "autostart"]) $(id).onchange = e => call("/save", { [id]: e.target.checked });
+  for (const id of ["popups", "beeps", "autostart"]) $(id).onchange = e => call("/save", { [id]: e.target.checked });
+  $("forgotten_minutes").onchange = e => call("/save", { forgotten_minutes: +e.target.value });
   $("sense").onchange = e => call("/save", { min_loudness: toLoud(+e.target.value) });
   $("power").onclick = () => call("/save", { listening: !cfg.listening });
   $("folder").onclick = () => call("/folder", {});
