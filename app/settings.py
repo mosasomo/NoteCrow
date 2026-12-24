@@ -1,0 +1,70 @@
+"""Settings, and where to find OpenWhispr's speech engine and models."""
+import json
+import os
+from pathlib import Path
+
+HOME = Path.home()
+CONFIG = Path(os.environ["APPDATA"]) / "SayNote" / "config.json"
+LISTENER_PORT = 8189
+DEFAULTS = {
+    "listening": True,
+    "start_word": "note",
+    "end_phrase": "end note",
+    "folder": str(HOME / "Documents" / "Voice Notes"),
+    "language": "en",
+    "one_file": True,  # False: a new file for every note
+    "popups": True,
+    "beeps": True,
+    "openwhispr_copy": True,
+    "min_loudness": 0.005,
+    "pause_seconds": 0.8,
+    "forgotten_minutes": 10,
+    "model": "",  # empty: pick the best one OpenWhispr has downloaded
+}
+
+
+def clean(data):
+    """Defaults, overridden by whatever in data has the right type."""
+    result = dict(DEFAULTS)
+    for key, default in DEFAULTS.items():
+        value = data.get(key)
+        kind = (int, float) if type(default) in (int, float) else type(default)
+        if isinstance(value, kind) and isinstance(value, bool) == isinstance(default, bool):
+            result[key] = value
+    for key in ("start_word", "end_phrase", "folder", "language"):
+        if not any(c.isalnum() for c in result[key]):
+            result[key] = DEFAULTS[key]
+    return result
+
+
+def load():
+    try:
+        return clean(json.loads(CONFIG.read_text(encoding="utf-8-sig")))
+    except (OSError, ValueError, AttributeError):
+        return dict(DEFAULTS)
+
+
+def save(data):
+    CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    temp = CONFIG.with_suffix(".tmp")
+    temp.write_text(json.dumps(clean(data), indent=2), encoding="utf-8")
+    temp.replace(CONFIG)
+
+
+def engine():
+    roots = [
+        Path(os.environ["APPDATA"]) / "open-whispr" / "bin",
+        Path(os.environ["LOCALAPPDATA"]) / "Programs" / "OpenWhispr" / "resources" / "bin",
+    ]
+    found = [p for root in roots for p in root.rglob("whisper-server*.exe")]
+    # Graphics card builds first.
+    found.sort(key=lambda p: 0 if "cuda" in p.name else 1 if "vulkan" in p.name else 2)
+    return found[0] if found else None
+
+
+def model(cfg):
+    if cfg["model"] and Path(cfg["model"]).is_file():
+        return Path(cfg["model"])
+    found = list((HOME / ".cache" / "openwhispr" / "whisper-models").glob("ggml-*.bin"))
+    found.sort(key=lambda p: ("turbo" in p.name, p.stat().st_size), reverse=True)
+    return found[0] if found else None

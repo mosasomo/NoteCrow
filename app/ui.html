@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Say Note</title>
+<style>
+  html { background: #1c1c1c; }
+  body { margin: 0; min-height: 100vh; color: #f2f2f2; font: 13px Poppins, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(120% 60% at 15% 0%, rgba(255,255,255,.14), transparent 60%), linear-gradient(165deg, #3b3b3b 0%, #202020 40%, #141414 100%); user-select: none; }
+  header, .row { display: flex; align-items: center; gap: 14px; padding: 0 18px; height: 44px; }
+  header { height: 60px; }
+  h1 { font-size: 17px; font-weight: 700; letter-spacing: -.02em; margin: 0; }
+  hr { border: 0; height: 1px; margin: 6px 18px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.22) 15%, rgba(255,255,255,.22) 85%, transparent); }
+  h2 { font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: #9a9a9a; margin: 10px 18px 2px; }
+  .row { color: #cfcfcf; }
+  .row:hover { background: rgba(255,255,255,.04); color: #f2f2f2; }
+  .row > :last-child { margin-left: auto; }
+  svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 1px solid rgba(255,255,255,.4); }
+  input[type=text], select { width: 150px; box-sizing: border-box; height: 24px; border: 1px solid rgba(255,255,255,.2); border-radius: 6px; background: rgba(255,255,255,.05); font-weight: 600; text-align: center; color: #f2f2f2; }
+  option { background: #202020; }
+  input[type=range] { width: 150px; accent-color: #e5322d; }
+  input[type=checkbox] { appearance: none; width: 26px; height: 14px; border-radius: 7px; background: rgba(255,255,255,.15); position: relative; cursor: pointer; }
+  input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #cfcfcf; }
+  input:checked { background: #e5322d !important; }
+  input:checked::after { left: 14px !important; background: #fff !important; }
+  .ready input::after { transition: left .15s; }
+  #dot { width: 6px; height: 6px; border-radius: 50%; }
+  #power { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: none; border: 1px solid rgba(255,255,255,.18); color: #5c5c5c; cursor: pointer; }
+  #power.on { color: #fff; border-color: rgba(255,255,255,.5); box-shadow: 0 0 10px rgba(255,255,255,.2); }
+  .link { background: none; border: 0; padding: 0; cursor: pointer; color: #9a9a9a; max-width: 190px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .link:hover { color: #f2f2f2; }
+</style>
+<header>
+  <h1>Say Note</h1><span id="dot"></span>
+  <button id="power" title="Listening on or off"><svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button>
+</header>
+<hr>
+<h2>Words</h2>
+<label class="row" title="Say this to begin a note"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>Start<input type="text" id="start_word"></label>
+<label class="row" title="Say this to save the note"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>End<input type="text" id="end_phrase"></label>
+<label class="row" title="The language you speak"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Language
+  <select id="language"><option value="en">English</option><option value="auto">Auto</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="pt">Português</option><option value="ar">العربية</option><option value="hi">हिन्दी</option><option value="ja">日本語</option><option value="zh">中文</option></select></label>
+<hr>
+<h2>Notes</h2>
+<div class="row" title="Where notes are saved"><svg viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>Folder<button class="link" id="folder"></button></div>
+<div class="row" title="Show the saved notes"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg><button class="link" id="open">Open folder</button></div>
+<label class="row" title="Keep every note in Notes.md, with a blank line between"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg>One file<input type="checkbox" id="one_file"></label>
+<label class="row" title="Also add each note to OpenWhispr's Notes"><svg viewBox="0 0 24 24"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg>OpenWhispr copy<input type="checkbox" id="openwhispr_copy"></label>
+<hr>
+<h2>Feedback</h2>
+<label class="row" title="Windows notification when a note starts and saves"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>Popups<input type="checkbox" id="popups"></label>
+<label class="row" title="Sounds when a note starts and saves"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6"/></svg>Beeps<input type="checkbox" id="beeps"></label>
+<hr>
+<label class="row" title="Right: picks up quieter speech. Left: ignores more noise."><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Sensitivity<input type="range" id="sense" min="0" max="100"></label>
+<label class="row" title="Start listening when you log in"><svg viewBox="0 0 24 24"><path d="M4 12l8-8 8 8M6 10v10h12V10"/></svg>Start with Windows<input type="checkbox" id="autostart"></label>
+<script>
+  const token = new URLSearchParams(location.search).get("t");
+  const $ = id => document.getElementById(id);
+  let cfg = {};
+  // Slider 0..100 maps to loudness threshold 0.03 (deaf) .. 0.001 (keen).
+  const toLoud = v => +(0.03 * Math.pow(1 / 30, v / 100)).toFixed(5);
+  const toSlider = l => Math.round(100 * Math.log(l / 0.03) / Math.log(1 / 30));
+
+  async function call(path, body) {
+    const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "X-Token": token }, body: body && JSON.stringify(body) });
+    show(await r.json());
+  }
+  function show(s) {
+    cfg = s;
+    for (const id of ["start_word", "end_phrase", "language"]) if (document.activeElement !== $(id)) $(id).value = s[id];
+    for (const id of ["one_file", "popups", "beeps", "openwhispr_copy", "autostart"]) $(id).checked = s[id];
+    if (document.activeElement !== $("sense")) $("sense").value = toSlider(s.min_loudness);
+    $("folder").textContent = s.folder;
+    $("folder").title = s.folder;
+    $("power").className = s.listening ? "on" : "";
+    const [colour, tip] = !s.ready ? ["#e5322d", "OpenWhispr speech model not found"]
+      : !s.listening ? ["#5c5c5c", "Off"] : s.running ? ["#3ccf6e", "Listening"] : ["#f0a640", "Starting"];
+    Object.assign($("dot").style, { background: colour, boxShadow: `0 0 6px ${colour}` });
+    $("dot").title = tip;
+  }
+  for (const id of ["start_word", "end_phrase", "language"]) $(id).onchange = e => call("/save", { [id]: e.target.value.trim() });
+  for (const id of ["one_file", "popups", "beeps", "openwhispr_copy", "autostart"]) $(id).onchange = e => call("/save", { [id]: e.target.checked });
+  $("sense").onchange = e => call("/save", { min_loudness: toLoud(+e.target.value) });
+  $("power").onclick = () => call("/save", { listening: !cfg.listening });
+  $("folder").onclick = () => call("/folder", {});
+  $("open").onclick = () => call("/open", {});
+  call("/state").then(() => requestAnimationFrame(() => document.body.classList.add("ready")));
+  setInterval(() => call("/state"), 2000);
+</script>
+</html>
