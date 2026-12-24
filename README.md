@@ -6,7 +6,7 @@
 
 <p align="center">
   Hands-free voice notes for Windows. Say it, and it is written down.<br>
-  Free and open source.
+  No alt-tabbing or taking focus
 </p>
 
 <p align="center">
