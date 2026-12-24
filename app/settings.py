@@ -17,6 +17,8 @@ DEFAULTS = {
     "min_loudness": 0.005,
     "pause_seconds": 0.8,
     "forgotten_minutes": 10,
+    "ai_check": False,  # ask a local AI (Ollama) whether a note is real
+    "ai_model": "",  # empty: the smallest general model installed
     "model": "",  # empty: pick the best one OpenWhispr has downloaded
 }
 

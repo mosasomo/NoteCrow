@@ -48,6 +48,7 @@
 <div class="row"><svg viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>Folder<span class="end"><button class="link" id="open"></button><button class="link" id="folder" title="Change folder" aria-label="Change folder"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg></button></span></div>
 <label class="row" title="An unfinished note saves itself after this much silence"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Auto-save
   <select id="forgotten_minutes"><option value="1">1 minute</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label>
+<label class="row" title="A local AI (Ollama) checks each note. Mistakes go to Rejected.md instead."><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5"/></svg>AI check<input type="checkbox" id="ai_check"></label>
 <hr>
 <h2>Feedback</h2>
 <label class="row" title="Windows notification when a note starts and saves"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>Popups<input type="checkbox" id="popups"></label>
@@ -70,7 +71,7 @@
   function show(s) {
     cfg = s;
     for (const id of ["start_word", "end_phrase", "language", "forgotten_minutes"]) if (document.activeElement !== $(id)) $(id).value = s[id];
-    for (const id of ["popups", "beeps", "autostart"]) $(id).checked = s[id];
+    for (const id of ["ai_check", "popups", "beeps", "autostart"]) $(id).checked = s[id];
     if (document.activeElement !== $("sense")) $("sense").value = toSlider(s.min_loudness);
     $("open").textContent = s.folder;
     $("open").title = "Open " + s.folder;
@@ -81,7 +82,7 @@
     $("dot").title = tip;
   }
   for (const id of ["start_word", "end_phrase", "language"]) $(id).onchange = e => call("/save", { [id]: e.target.value.trim() });
-  for (const id of ["popups", "beeps", "autostart"]) $(id).onchange = e => call("/save", { [id]: e.target.checked });
+  for (const id of ["ai_check", "popups", "beeps", "autostart"]) $(id).onchange = e => call("/save", { [id]: e.target.checked });
   $("forgotten_minutes").onchange = e => call("/save", { forgotten_minutes: +e.target.value });
   $("sense").onchange = e => call("/save", { min_loudness: toLoud(+e.target.value) });
   $("power").onclick = () => call("/save", { listening: !cfg.listening });

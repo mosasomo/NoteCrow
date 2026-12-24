@@ -17,6 +17,11 @@ Start word, end phrase, language, notes folder (an Obsidian vault works), auto-s
 microphone sensitivity, start with Windows, and on/off. Changes apply at once.
 The file is `%APPDATA%\SayNote\config.json`.
 
+## AI check (optional)
+Turn on **AI check** to have a local model judge each note before it is saved. It needs [Ollama](https://ollama.com)
+and a model, for example `ollama pull gemma4:e2b`. Notes it rejects go to `Rejected.md`, so nothing is lost.
+If the AI cannot be reached, the note is saved as usual.
+
 ## Privacy
 The microphone is open while listening is on. Audio is processed on your PC and never written to disk.
 Words outside a note are discarded. An unfinished note is kept in the notes folder so a crash does not lose it.

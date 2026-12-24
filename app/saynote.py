@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
+import aicheck
 import settings
 
 cfg = settings.load()  # refreshed whenever the settings file changes
@@ -134,14 +135,17 @@ def popup(message):
 def save(text):
     text = text.strip(" ,.:;-")
     if not text:
-        return
+        return True
     text = text[0].upper() + text[1:]
+    """Write the note. Returns False if the AI check set it aside instead."""
+    keep = not cfg["ai_check"] or aicheck.is_note(text, cfg["ai_model"]) is not False  # no AI: keep
     folder = Path(cfg["folder"])
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / "Notes.md"
+    path = folder / ("Notes.md" if keep else "Rejected.md")
     gap = "\n" if path.exists() and path.stat().st_size else ""
     with path.open("a", encoding="utf-8") as f:
         f.write(f"{gap}{text}\n")
+    return keep
 
 
 class Notes:
@@ -187,11 +191,15 @@ class Notes:
             said = joined[end.end():].strip()
 
     def finish(self, text=None):
-        save(self.text if text is None else text)
+        kept = save(self.text if text is None else text)
         self.text = None
         draft().unlink(missing_ok=True)
-        beep(700, 1100)
-        popup("Note saved")
+        if kept:
+            beep(700, 1100)
+            popup("Note saved")
+        else:
+            beep(400, 300)
+            popup("Looked like a mistake. Put in Rejected.md")
 
     def check_forgotten(self):
         if self.text is not None and time.monotonic() - self.heard > cfg["forgotten_minutes"] * 60:
