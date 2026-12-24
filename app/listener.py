@@ -62,7 +62,7 @@ def engine_port():
         server.wait(10)
         server = None
     # OpenWhispr's running engine has its own model, so only share it when the choice is automatic.
-    for port in ((OPENWHISPR_PORT, OWN_PORT) if not cfg["model"] else (OWN_PORT,)):
+    for port in ((OPENWHISPR_PORT, OWN_PORT) if model == next(iter(settings.speech_models()), None) else (OWN_PORT,)):
         if listening(port):
             return port
     if not engine or not model:
@@ -103,6 +103,23 @@ def transcribe(samples):
         text = " ".join(json.load(response)["text"].split())
     text = re.sub(r"\[[^\]]*\]|\([^)]*\)", "", text).strip()
     return "" if re.sub(r"[^a-z ]", "", text.lower()).strip() in NOISE else text
+
+
+def log(line):
+    """Timings only, never words, for finding out why something is slow."""
+    path = settings.CONFIG.parent / "timing.log"
+    try:
+        old = path.read_text().splitlines()[-200:] if path.exists() else []
+        path.write_text("\n".join(old + [f"{time.strftime('%H:%M:%S')} {line}"]) + "\n")
+    except OSError:
+        pass
+
+
+def recognise(samples, waiting):
+    start = time.monotonic()
+    text = transcribe(samples)
+    log(f"speech {len(samples) / RATE:.1f}s, recognised in {time.monotonic() - start:.2f}s, {waiting} waiting")
+    return text
 
 
 def beep(*tones):
@@ -169,6 +186,7 @@ class Notes:
     def announce(self):
         if not self.announced:
             self.announced = True
+            log("start word heard, beeping")
             beep(900)
             popup(f"Taking a note. Say {cfg['end_phrase']} to save.")
 
@@ -318,9 +336,9 @@ def run():
             chunk = sound.get(timeout=5)
             if isinstance(chunk, tuple):  # an early look, skipped if we are behind
                 if notes.text is None and sound.empty():
-                    notes.peek(transcribe(chunk[1]))
+                    notes.peek(recognise(chunk[1], sound.qsize()))
             else:
-                notes.hear(transcribe(chunk))
+                notes.hear(recognise(chunk, sound.qsize()))
         except queue.Empty:
             notes.check_forgotten()
         except Exception as error:
