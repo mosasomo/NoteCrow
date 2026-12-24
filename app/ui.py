@@ -1,5 +1,5 @@
 """The settings window: a tiny local web page shown in an Edge app window."""
-import json, os, secrets, shutil, socket, subprocess, sys, threading, time, webbrowser
+import json, os, secrets, socket, subprocess, sys, threading, time, webbrowser, winreg
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -42,6 +42,25 @@ def pick_folder(current):
             "sys.stdout.buffer.write(f.askdirectory(initialdir=sys.argv[1]).encode())")
     out = subprocess.run([str(pythonw), "-c", code, current], capture_output=True).stdout.decode()
     return str(Path(out)) if out else current
+
+
+def app_browser():
+    """A Chromium browser, which can show a page as its own window. Your default one first."""
+    found = []
+    try:
+        choice = r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\http\UserChoice"
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, choice) as key:
+            prog = winreg.QueryValueEx(key, "ProgId")[0]
+        command = winreg.QueryValue(winreg.HKEY_CLASSES_ROOT, prog + r"\shell\open\command")
+        if not prog.lower().startswith("firefox"):
+            found.append(command.split('"')[1])
+    except (OSError, IndexError):
+        pass
+    for root in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"):
+        for tail in ("Microsoft/Edge/Application/msedge.exe", "Google/Chrome/Application/chrome.exe",
+                     "BraveSoftware/Brave-Browser/Application/brave.exe"):
+            found.append(str(Path(os.environ.get(root, "")) / tail))
+    return next((path for path in found if Path(path).is_file()), None)
 
 
 def state():
@@ -98,11 +117,9 @@ def main():
     if settings.load()["listening"]:
         start_listener()
     url = f"http://127.0.0.1:{server.server_port}/?t={TOKEN}"
-    edges = [Path(os.environ.get(v, "")) / "Microsoft/Edge/Application/msedge.exe"
-             for v in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")]
-    edge = next((str(p) for p in edges if p.is_file()), shutil.which("msedge"))
-    if edge:
-        subprocess.Popen([edge, f"--app={url}", "--window-size=380,640"])
+    browser = app_browser()
+    if browser:
+        subprocess.Popen([browser, f"--app={url}", "--window-size=380,640"])
     else:
         webbrowser.open(url)
     # Quit once the window has been closed (a minimised window still checks in once a minute).
