@@ -23,6 +23,7 @@ DEFAULTS = {
     "forgotten_minutes": 10,
     "ai_check": False,  # ask a local AI (Ollama) whether a note is real
     "ai_model": "",  # empty: the smallest general model installed
+    "tidy": True,  # remove "um", repeats and self-corrections before saving
     "model": "",  # empty: pick the best one OpenWhispr has downloaded
 }
 

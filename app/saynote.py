@@ -12,6 +12,7 @@ import numpy as np
 import aicheck
 import download
 import settings
+import tidy
 
 cfg = settings.load()  # refreshed whenever the settings file changes
 RATE, BLOCK = 16000, 480  # 30 ms blocks
@@ -140,6 +141,8 @@ def save(text):
     text = text[0].upper() + text[1:]
     """Write the note. Returns False if the AI check set it aside instead."""
     keep = not cfg["ai_check"] or aicheck.is_note(text, cfg["ai_model"]) is not False  # no AI: keep
+    if keep and cfg["tidy"]:
+        text = tidy.tidy(text, cfg["ai_model"])
     folder = Path(cfg["folder"])
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / ("Notes.md" if keep else "Rejected.md")

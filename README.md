@@ -22,6 +22,10 @@ Start word, end phrase, language, notes folder (an Obsidian vault works), auto-s
 microphone sensitivity, start with Windows, and on/off. Changes apply at once.
 The file is `%APPDATA%\SayNote\config.json`.
 
+## Tidy up
+Removes "um", repeats and self-corrections before saving, using OpenWhispr's cleanup model, or Ollama without it.
+With neither, notes are saved as heard.
+
 ## AI check (optional)
 Turn on **AI check** to have a local model judge each note before it is saved. It needs [Ollama](https://ollama.com)
 and a model, for example `ollama pull gemma4:e2b`. Notes it rejects go to `Rejected.md`, so nothing is lost.
