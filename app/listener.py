@@ -1,4 +1,4 @@
-"""Say Note: whatever is said between the start word and the end phrase becomes a note.
+"""NoteCrow: whatever is said between the start word and the end phrase becomes a note.
 
 Speech is transcribed on this PC with OpenWhispr's engine and model. Audio is never
 written to disk, and words outside a note are thrown away.
@@ -31,7 +31,8 @@ def draft():
 
 def phrase(words):
     """A pattern for a spoken phrase, forgiving punctuation and plurals."""
-    parts = [re.escape(w) for w in re.findall(r"[\w']+", words)]
+    spaced = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", words)  # "NoteCrow" is heard as "note crow"
+    parts = [re.escape(w) for w in re.findall(r"[\w']+", spaced)]
     return r"\b" + r"[\s,.!?-]*".join(parts) + r"s?\b"
 
 

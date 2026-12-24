@@ -1,4 +1,4 @@
-"""Say Note: a tray app that listens for spoken notes."""
+"""NoteCrow: a tray app that listens for spoken notes."""
 import ctypes
 import os
 import sys
@@ -40,7 +40,7 @@ def main():
     import pystray
     import download
     import icon
-    import saynote
+    import listener
     import ui
 
     first_run = not settings.CONFIG.exists()
@@ -52,12 +52,12 @@ def main():
 
     url = ui.serve()
     address_file.write_text(url)
-    threading.Thread(target=saynote.run, daemon=True).start()
+    threading.Thread(target=listener.run, daemon=True).start()
 
     def quit_app(tray):
         tray.stop()
 
-    tray = pystray.Icon("SayNote", icon.image(), "Say Note", pystray.Menu(
+    tray = pystray.Icon("NoteCrow", icon.image(), "NoteCrow", pystray.Menu(
         pystray.MenuItem("Settings", lambda: ui.open_window(url), default=True),
         pystray.MenuItem("Exit", quit_app),
     ))
@@ -76,8 +76,8 @@ def main():
 
     tray.run(setup=ready)
     address_file.unlink(missing_ok=True)
-    if saynote.server:
-        saynote.server.terminate()
+    if listener.server:
+        listener.server.terminate()
     os._exit(0)
 
 

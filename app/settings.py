@@ -4,15 +4,15 @@ import os
 from pathlib import Path
 
 HOME = Path.home()
-CONFIG = Path(os.environ["APPDATA"]) / "SayNote" / "config.json"
+CONFIG = Path(os.environ["APPDATA"]) / "NoteCrow" / "config.json"
 LISTENER_PORT = 8189
 SYSTEM32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
-# Where Say Note keeps its own downloads. The variables below are for testing.
-OWN = Path(os.environ.get("SAYNOTE_DATA") or Path(os.environ["LOCALAPPDATA"]) / "SayNote")
-USE_OPENWHISPR = not os.environ.get("SAYNOTE_STANDALONE")
+# Where NoteCrow keeps its own downloads. The variables below are for testing.
+OWN = Path(os.environ.get("NOTECROW_DATA") or Path(os.environ["LOCALAPPDATA"]) / "NoteCrow")
+USE_OPENWHISPR = not os.environ.get("NOTECROW_STANDALONE")
 DEFAULTS = {
     "listening": True,
-    "start_word": "note",
+    "start_word": "NoteCrow",
     "end_phrase": "end note",
     "folder": str(HOME / "Documents" / "Voice Notes"),
     "language": "en",

@@ -1,4 +1,4 @@
-"""Fetches Say Note's own speech engine and model, for PCs without OpenWhispr.
+"""Fetches NoteCrow's own speech engine and model, for PCs without OpenWhispr.
 
 Official whisper.cpp files, checked against pinned SHA-256 sums.
 """

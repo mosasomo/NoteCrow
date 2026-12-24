@@ -5,7 +5,7 @@ from pathlib import Path
 
 import download
 import icon
-import saynote
+import listener
 import settings
 
 APP = Path(__file__).resolve().parent
@@ -23,7 +23,7 @@ def command(*args):
 def autostart():
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
-            return bool(winreg.QueryValueEx(key, "SayNote")[0])
+            return bool(winreg.QueryValueEx(key, "NoteCrow")[0])
     except OSError:
         return False
 
@@ -31,10 +31,10 @@ def autostart():
 def set_autostart(on):
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
         if on:
-            winreg.SetValueEx(key, "SayNote", 0, winreg.REG_SZ, subprocess.list2cmdline(command()))
+            winreg.SetValueEx(key, "NoteCrow", 0, winreg.REG_SZ, subprocess.list2cmdline(command()))
         else:
             try:
-                winreg.DeleteValue(key, "SayNote")
+                winreg.DeleteValue(key, "NoteCrow")
             except OSError:
                 pass
 
@@ -69,7 +69,7 @@ def app_browser():
 
 def state():
     cfg = settings.load()
-    return {**cfg, "autostart": autostart(), "running": saynote.mic_open,
+    return {**cfg, "autostart": autostart(), "running": listener.mic_open,
             "ready": not download.missing(cfg), "download": download.status}
 
 
