@@ -119,7 +119,7 @@ def main():
     url = f"http://127.0.0.1:{server.server_port}/?t={TOKEN}"
     browser = app_browser()
     if browser:
-        subprocess.Popen([browser, f"--app={url}", "--window-size=380,640"])
+        subprocess.Popen([browser, f"--app={url}", "--window-size=380,740"])
     else:
         webbrowser.open(url)
     # Quit once the window has been closed (a minimised window still checks in once a minute).
