@@ -75,7 +75,7 @@ def state():
         mics = [name for _, name in listener.microphones()]
     except Exception:  # the audio system is restarting
         mics = []
-    return {**cfg, "mics": mics, "models": models.lists(), "times": models.estimates(cfg), "autostart": autostart(), "running": listener.mic_open,
+    return {**cfg, "mics": mics, "models": models.lists(), "times": models.estimates(cfg), "autostart": autostart(), "running": listener.mic_open, "taking": listener.taking,
             "ready": not download.missing(cfg), "download": download.status}
 
 

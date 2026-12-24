@@ -24,6 +24,7 @@ NOISE = {"", "you", "thank you", "thanks for watching", "bye", "blank audio"}
 server = None
 server_model = None
 mic_open = False
+taking = False  # a note is open
 
 
 def draft():
@@ -184,10 +185,18 @@ class Notes:
         self.text = None  # None while not taking a note
         self.heard = 0.0
         self.announced = False
+        self.reminded = 0.0
+
+    def remind(self, said):
+        """The start word during a note: a short beep says one is already open."""
+        if re.search(phrase(cfg["start_word"]), said, re.I) and time.monotonic() - self.reminded > 6:
+            self.reminded = time.monotonic()
+            beep(900)
 
     def announce(self):
         if not self.announced:
             self.announced = True
+            self.reminded = time.monotonic()  # the same word is still in the next look
             log("start word heard, beeping")
             beep(900)
             popup(f"Taking a note. Say {cfg['end_phrase']} to save.")
@@ -198,9 +207,14 @@ class Notes:
             masked = re.sub(end_pattern(), " ", said, flags=re.I)
             if re.search(phrase(cfg["start_word"]), masked, re.I):
                 self.announce()
+        else:
+            self.remind(said)
 
     def hear(self, said):
+        global taking
         self.heard = time.monotonic()
+        if self.text is not None and not re.search(end_pattern(), said, re.I):
+            self.remind(said)
         while said:
             if self.text is None:
                 # Blank out end phrases, so the start word inside one does not count.
@@ -216,6 +230,7 @@ class Notes:
             end = re.search(end_pattern(), joined, re.I)
             if not end:
                 self.text = joined
+                taking = True
                 draft().parent.mkdir(parents=True, exist_ok=True)
                 draft().write_text(joined + "\n", encoding="utf-8")  # survives a crash
                 return
@@ -223,6 +238,8 @@ class Notes:
             said = joined[end.end():].strip()
 
     def finish(self, text=None):
+        global taking
+        taking = False
         kept = save(self.text if text is None else text)
         self.text = None
         draft().unlink(missing_ok=True)
@@ -337,7 +354,7 @@ def run():
         try:
             chunk = sound.get(timeout=5)
             if isinstance(chunk, tuple):  # an early look, skipped if we are behind
-                if notes.text is None and sound.empty():
+                if sound.empty():
                     notes.peek(recognise(chunk[1], sound.qsize()))
             else:
                 notes.hear(recognise(chunk, sound.qsize()))

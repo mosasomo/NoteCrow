@@ -143,9 +143,10 @@
     $("bar").value = d.percent;
     $("power").className = s.listening ? "on" : "";
     const [colour, tip] = !s.ready ? ["#ff6b6b", "Speech model not ready"]
-      : !s.listening ? ["#5c5c5c", "Off"] : s.running ? ["#3ccf6e", "Listening"] : ["#f0a640", "Starting"];
+      : !s.listening ? ["#5c5c5c", "Off"] : s.taking ? ["#ff4d4d", "Taking a note"] : s.running ? ["#3ccf6e", "Listening"] : ["#f0a640", "Starting"];
     Object.assign($("dot").style, { background: colour, boxShadow: `0 0 6px ${colour}` });
     $("statetext").textContent = tip;
+    $("statetext").title = s.taking ? `Say "${s.end_phrase}" to save it` : "";
   }
   for (const id of ["start_word", "end_phrase", "language"]) $(id).onchange = e => call("/save", { [id]: e.target.value.trim() });
   for (const id of ["tidy", "ai_check", "popups", "beeps", "end_beep", "autostart"]) $(id).onchange = e => call("/save", { [id]: e.target.checked });
