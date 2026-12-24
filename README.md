@@ -33,13 +33,12 @@ Click **More info → Run anyway**.
 Right-click the tray icon for **Settings** or **Exit**.
 
 On first run it downloads a speech model: about 1.3 GB with an NVIDIA card, about 200 MB without (more mistakes).
-If [OpenWhispr](https://openwhispr.com) is installed, it uses that one instead.
 
 ## Features
 
 - Works while you do something else: nothing takes focus
 - Your own start word and end phrase
-- Tidies up "um", repeats and self-corrections (needs OpenWhispr's cleanup model or [Ollama](https://ollama.com))
+- Tidies up "um", repeats and self-corrections (needs [Ollama](https://ollama.com))
 - Optional AI check that moves accidental notes to `Rejected.md` (needs Ollama)
 - Saves to any folder, including an Obsidian vault
 
@@ -59,5 +58,4 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 
 ## Acknowledgements
 
-Speech recognition by [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Inspired by using
-[OpenWhispr](https://openwhispr.com); NoteCrow is an independent project and isn't affiliated with it.
+Speech recognition by [whisper.cpp](https://github.com/ggml-org/whisper.cpp).
