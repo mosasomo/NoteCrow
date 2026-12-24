@@ -254,8 +254,8 @@ def chunks(blocks):
         speech.append(block)
         quiet = 0 if loud else quiet + 1
         voiced += loud
-        if len(speech) in (50, 100) and voiced >= 7:  # 1.5 and 3 seconds in
-            yield "so far", np.concatenate(speech)
+        if len(speech) % 33 == 0 and voiced >= 7:  # every second, look at the last few
+            yield "so far", np.concatenate(speech[-134:])
         if quiet * BLOCK >= cfg["pause_seconds"] * RATE or len(speech) * BLOCK >= 20 * RATE:
             if voiced >= 7:  # ignore clicks
                 yield np.concatenate(speech)
