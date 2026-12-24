@@ -38,6 +38,7 @@ On first run it downloads a speech model: about 1.3 GB with an NVIDIA card, abou
 
 - Works while you do something else: nothing takes focus
 - Your own start word and end phrase
+- Pick the microphone and the models, and see how long each step takes
 - Tidies up "um", repeats and self-corrections (needs [Ollama](https://ollama.com))
 - Optional AI check that moves accidental notes to `Rejected.md` (needs Ollama)
 - Saves to any folder, including an Obsidian vault

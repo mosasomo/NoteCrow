@@ -18,11 +18,12 @@ PROMPT = ("Clean up this dictated note. Remove filler words and repeats, apply t
           "Reply with the cleaned note only.")
 
 
-def model_file():
+def model_files():
+    """OpenWhispr's cleanup models, smallest first."""
     if not settings.USE_OPENWHISPR:
-        return None
-    found = list((settings.HOME / ".cache" / "openwhispr" / "models").glob("openwhispr-text-edit-*.gguf"))
-    return min(found, key=lambda p: p.stat().st_size) if found else None
+        return []
+    found = (settings.HOME / ".cache" / "openwhispr" / "models").glob("openwhispr-text-edit-*.gguf")
+    return sorted(found, key=lambda p: p.stat().st_size)
 
 
 def engine():
@@ -52,7 +53,7 @@ def serves(port, name):
 
 
 def with_openwhispr(text, model, exe):
-    if serves(OPENWHISPR_PORT, "openwhispr-text-edit"):  # OpenWhispr already has it loaded
+    if serves(OPENWHISPR_PORT, model.stem):  # OpenWhispr already has it loaded
         return post(OPENWHISPR_PORT, text)
     server = subprocess.Popen(
         [str(exe), "--model", str(model), "--host", "127.0.0.1", "--port", str(OWN_PORT),
@@ -81,11 +82,19 @@ def with_ollama(text, chosen):
     return reply["message"]["content"]
 
 
-def tidy(text, ollama_model=""):
-    """The tidied note, or the text unchanged if tidying is not possible or looks wrong."""
+def tidy(text, choice=""):
+    """The tidied note, or the text unchanged if tidying is not possible or looks wrong.
+
+    choice is "file:<path>", "ollama:<name>", or empty to pick automatically.
+    """
     try:
-        model, exe = model_file(), engine()
-        result = with_openwhispr(text, model, exe) if model and exe else with_ollama(text, ollama_model)
+        kind, _, name = choice.partition(":")
+        files, exe = model_files(), engine()
+        model = Path(name) if kind == "file" else files[0] if files and not choice else None
+        if model and model.is_file() and exe:
+            result = with_openwhispr(text, model, exe)
+        else:
+            result = with_ollama(text, name if kind == "ollama" else "")
         result = result.strip()
     except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
         return text

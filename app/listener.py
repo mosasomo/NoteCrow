@@ -22,6 +22,7 @@ OPENWHISPR_PORT, OWN_PORT = 8178, 8190
 NOISE = {"", "you", "thank you", "thanks for watching", "bye", "blank audio"}
 
 server = None
+server_model = None
 mic_open = False
 
 
@@ -54,11 +55,16 @@ def listening(port):
 
 def engine_port():
     """Share OpenWhispr's running engine; otherwise start a copy of our own."""
-    global server
-    for port in (OPENWHISPR_PORT, OWN_PORT):
+    global server, server_model
+    engine, model = settings.engine(), settings.model(cfg)
+    if server and server_model != model:  # another model was picked
+        server.terminate()
+        server.wait(10)
+        server = None
+    # OpenWhispr's running engine has its own model, so only share it when the choice is automatic.
+    for port in ((OPENWHISPR_PORT, OWN_PORT) if not cfg["model"] else (OWN_PORT,)):
         if listening(port):
             return port
-    engine, model = settings.engine(), settings.model(cfg)
     if not engine or not model:
         raise RuntimeError("The speech engine or model is missing")
     server = subprocess.Popen(
@@ -66,6 +72,7 @@ def engine_port():
         cwd=engine.parent, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         creationflags=subprocess.CREATE_NO_WINDOW,
     )
+    server_model = model
     for _ in range(120):
         if server.poll() is not None:
             break
@@ -143,7 +150,7 @@ def save(text):
     """Write the note. Returns False if the AI check set it aside instead."""
     keep = not cfg["ai_check"] or aicheck.is_note(text, cfg["ai_model"]) is not False  # no AI: keep
     if keep and cfg["tidy"]:
-        text = tidy.tidy(text, cfg["ai_model"])
+        text = tidy.tidy(text, cfg["tidy_model"])
     folder = Path(cfg["folder"])
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / ("Notes.md" if keep else "Rejected.md")
@@ -238,11 +245,23 @@ def chunks(blocks):
             before.clear()
 
 
+def microphones():
+    """Input devices as (number, name). WASAPI gives each one once, with its full name."""
+    import sounddevice as sd
+    apis = sd.query_hostapis()
+    wanted = next((i for i, a in enumerate(apis) if "WASAPI" in a["name"]), sd.default.hostapi)
+    return [(i, d["name"]) for i, d in enumerate(sd.query_devices())
+            if d["hostapi"] == wanted and d["max_input_channels"] > 0]
+
+
 def microphone():
     global mic_open
     import sounddevice as sd
     audio = queue.Queue()  # recording carries on while earlier speech is transcribed
+    device = next((i for i, name in microphones() if name == cfg["mic"]), None)  # None: the default
+    extra = None if device is None else sd.WasapiSettings(auto_convert=True)
     with sd.InputStream(samplerate=RATE, channels=1, blocksize=BLOCK, dtype="float32",
+                        device=device, extra_settings=extra,
                         callback=lambda data, *_: audio.put(data[:, 0].copy())) as stream:
         mic_open = True
         while stream.active:
@@ -267,9 +286,10 @@ def run():
                 time.sleep(0.5)
                 continue
             try:
+                chosen = cfg["mic"]
                 stream = microphone()
                 for chunk in chunks(stream):
-                    if not cfg["listening"]:
+                    if not cfg["listening"] or cfg["mic"] != chosen:
                         stream.close()  # lets go of the microphone
                         break
                     if chunk is not None:

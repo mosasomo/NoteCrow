@@ -47,6 +47,10 @@
   #open:hover { text-decoration: underline; }
   #folder { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: var(--muted); }
   #folder:hover { background: var(--surface-2); color: var(--text); }
+  .sub { padding-left: 36px; color: var(--muted); }
+  select { text-overflow: ellipsis; }
+  .time { border: 0; background: var(--surface-3); border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .time:empty { display: none; }
   #loading { margin: 0; min-height: 48px; padding: 0 14px; }
 </style>
 <header>
@@ -61,15 +65,19 @@
 <label class="row" title="Say this to save the note"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>End<input type="text" id="end_phrase"></label>
 <label class="row" title="The language you speak"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Language
   <select id="language"><option value="auto">Auto-detect</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="pt">Português</option><option value="ar">العربية</option><option value="hi">हिन्दी</option><option value="ja">日本語</option><option value="zh">中文</option></select></label>
+<label class="row" title="Which model turns speech into text"><svg viewBox="0 0 24 24"><path d="M4 12h2M9 7v10M13 4v16M17 8v8M20 12h1"/></svg>Speech model<select id="model"></select></label>
 </section>
 <section><h2>Notes</h2>
 <div class="row"><svg viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>Folder<span class="end"><button class="link" id="open"></button><button class="link" id="folder" title="Change folder" aria-label="Change folder"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg></button></span></div>
 <label class="row" title="An unfinished note saves itself after this much silence"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Auto-save
   <select id="forgotten_minutes"><option value="1">1 minute</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label>
-<label class="row" title="Removes um, repeats and self-corrections before saving"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h11M4 17h7M18 14l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/></svg>Tidy up<input type="checkbox" id="tidy"></label>
-<label class="row" title="A local AI (Ollama) checks each note. Mistakes go to Rejected.md instead."><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5"/></svg>AI check<input type="checkbox" id="ai_check"></label>
+<label class="row" title="Removes um, repeats and self-corrections before saving"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h11M4 17h7M18 14l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/></svg>Tidy up<span class="end"><button class="time" id="tidytime" type="button"></button><input type="checkbox" id="tidy"></span></label>
+<label class="row sub" title="Which model tidies the note">Model<select id="tidy_model"></select></label>
+<label class="row" title="A local AI (Ollama) checks each note. Mistakes go to Rejected.md instead."><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5"/></svg>AI check<span class="end"><button class="time" id="checktime" type="button"></button><input type="checkbox" id="ai_check"></span></label>
+<label class="row sub" title="Which Ollama model judges the note">Model<select id="ai_model"></select></label>
 </section>
 <section><h2>General</h2>
+<label class="row" title="Which microphone to listen to"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V7a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zM6 12a6 6 0 0 0 12 0M12 18v3M9 21h6"/></svg>Microphone<select id="mic"></select></label>
 <label class="row" title="Windows notification when a note starts and saves"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>Popups<input type="checkbox" id="popups"></label>
 <label class="row" title="Sounds when a note starts and saves"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6"/></svg>Beeps<input type="checkbox" id="beeps"></label>
 <label class="row" title="Right: picks up quieter speech. Left: ignores more noise."><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Sensitivity<input type="range" id="sense" min="0" max="100"></label>
@@ -84,9 +92,33 @@
   const toLoud = v => +(0.03 * Math.pow(1 / 30, v / 100)).toFixed(5);
   const toSlider = l => Math.round(100 * Math.log(l / 0.03) / Math.log(1 / 30));
 
+  let failures = 0;
   async function call(path, body) {
-    const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "X-Token": token }, body: body && JSON.stringify(body) });
-    show(await r.json());
+    try {
+      const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "X-Token": token }, body: body && JSON.stringify(body) });
+      show(await r.json());
+      failures = 0;
+    } catch {
+      if (++failures > 3) window.close(); // NoteCrow has exited
+    }
+  }
+  function fill(id, pairs, value, auto) {
+    const select = $(id);
+    if (document.activeElement === select) return;
+    const all = [["", auto], ...pairs];
+    if (value && !all.some(p => p[0] === value)) all.push([value, "Not found"]);
+    const seen = JSON.stringify(all);
+    if (select.dataset.seen !== seen) {
+      select.replaceChildren(...all.map(([v, label]) => new Option(label, v)));
+      select.dataset.seen = seen;
+    }
+    select.value = value;
+  }
+  function delay(job, t) {
+    const chip = $(job + "time");
+    chip.textContent = !t ? "" : t.busy ? "timing…" : t.cold === null ? "failed" : "~" + Math.max(1, Math.round(t.cold)) + " s";
+    chip.title = !t || t.busy ? "Measuring the delay" : t.cold === null ? "The model did not answer. Click to try again."
+      : `Delay after "end note": about ${t.cold} s after a quiet spell, ${t.warm} s if the model is still loaded. Click to measure again.`;
   }
   function show(s) {
     cfg = s;
@@ -95,6 +127,12 @@
     if (document.activeElement !== $("sense")) $("sense").value = toSlider(s.min_loudness);
     $("open").textContent = s.folder;
     $("open").title = "Open " + s.folder;
+    fill("mic", s.mics.map(n => [n, n]), s.mic, "Windows default");
+    fill("model", s.models.speech, s.model, "Automatic");
+    fill("tidy_model", s.models.tidy, s.tidy_model, "Automatic");
+    fill("ai_model", s.models.check, s.ai_model, "Automatic");
+    delay("tidy", s.times.tidy);
+    delay("check", s.times.check);
     const d = s.download;
     $("loading").hidden = s.ready && !d.active;
     $("loadtext").textContent = d.error ? "Retrying soon" : "Downloading " + d.percent + "%";
@@ -108,6 +146,8 @@
   }
   for (const id of ["start_word", "end_phrase", "language"]) $(id).onchange = e => call("/save", { [id]: e.target.value.trim() });
   for (const id of ["tidy", "ai_check", "popups", "beeps", "autostart"]) $(id).onchange = e => call("/save", { [id]: e.target.checked });
+  for (const id of ["mic", "model", "tidy_model", "ai_model"]) $(id).onchange = e => call("/save", { [id]: e.target.value });
+  for (const job of ["tidy", "check"]) $(job + "time").onclick = e => { e.preventDefault(); call("/measure", { job }); };
   $("forgotten_minutes").onchange = e => call("/save", { forgotten_minutes: +e.target.value });
   $("sense").onchange = e => call("/save", { min_loudness: toLoud(+e.target.value) });
   $("power").onclick = () => call("/save", { listening: !cfg.listening });

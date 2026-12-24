@@ -24,7 +24,9 @@ DEFAULTS = {
     "ai_check": False,  # ask a local AI (Ollama) whether a note is real
     "ai_model": "",  # empty: the smallest general model installed
     "tidy": True,  # remove "um", repeats and self-corrections before saving
-    "model": "",  # empty: pick the best one OpenWhispr has downloaded
+    "model": "",  # speech model file; empty: pick the best one
+    "tidy_model": "",  # "file:<path>" or "ollama:<name>"; empty: automatic
+    "mic": "",  # microphone name; empty: the Windows default
 }
 
 
@@ -68,13 +70,17 @@ def engine():
     return found[0] if found else own if own.is_file() else None
 
 
+def speech_models():
+    """Every speech model on this PC, best first within each place."""
+    folders = [HOME / ".cache" / "openwhispr" / "whisper-models"] if USE_OPENWHISPR else []
+    found = []
+    for folder in folders + [OWN / "models"]:
+        found += sorted(folder.glob("ggml-*.bin"),
+                        key=lambda p: ("turbo" in p.name, p.stat().st_size), reverse=True)
+    return found
+
+
 def model(cfg):
     if cfg["model"] and Path(cfg["model"]).is_file():
         return Path(cfg["model"])
-    folders = [HOME / ".cache" / "openwhispr" / "whisper-models"] if USE_OPENWHISPR else []
-    for folder in folders + [OWN / "models"]:
-        found = list(folder.glob("ggml-*.bin"))
-        if found:
-            found.sort(key=lambda p: ("turbo" in p.name, p.stat().st_size), reverse=True)
-            return found[0]
-    return None
+    return next(iter(speech_models()), None)

@@ -1,11 +1,13 @@
 """The settings window: a tiny local web page shown in a browser app window."""
-import io, json, os, secrets, subprocess, sys, tempfile, threading, webbrowser, winreg
+import ctypes, io, json, os, secrets, subprocess, sys, tempfile, threading, time, webbrowser, winreg
+from ctypes import wintypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import download
 import icon
 import listener
+import models
 import settings
 
 APP = Path(__file__).resolve().parent
@@ -69,7 +71,11 @@ def app_browser():
 
 def state():
     cfg = settings.load()
-    return {**cfg, "autostart": autostart(), "running": listener.mic_open,
+    try:
+        mics = [name for _, name in listener.microphones()]
+    except Exception:  # the audio system is restarting
+        mics = []
+    return {**cfg, "mics": mics, "models": models.lists(), "times": models.estimates(cfg), "autostart": autostart(), "running": listener.mic_open,
             "ready": not download.missing(cfg), "download": download.status}
 
 
@@ -107,6 +113,8 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/open":
             Path(cfg["folder"]).mkdir(parents=True, exist_ok=True)
             os.startfile(cfg["folder"])
+        elif self.path == "/measure":
+            models.estimates(cfg, again=data.get("job", ""))
         elif self.path == "/save":
             if "autostart" in data:
                 set_autostart(bool(data.pop("autostart")))
@@ -121,9 +129,44 @@ def serve():
     return f"http://127.0.0.1:{server.server_port}/?t={TOKEN}"
 
 
+def settings_window():
+    """The handle of an open settings window, if there is one."""
+    user = ctypes.windll.user32
+    found = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def look(handle, _):
+        title, kind = ctypes.create_unicode_buffer(64), ctypes.create_unicode_buffer(64)
+        user.GetWindowTextW(handle, title, 64)
+        user.GetClassNameW(handle, kind, 64)
+        if title.value == "NoteCrow" and kind.value.startswith("Chrome_WidgetWin") and user.IsWindowVisible(handle):
+            found.append(handle)
+        return True
+
+    user.EnumWindows(look, 0)
+    return found[0] if found else None
+
+
+opening = threading.Lock()
+opened = 0.0
+
+
 def open_window(url):
-    browser = app_browser()
-    if browser:
-        subprocess.Popen([browser, f"--app={url}", "--window-size=400,760"])
-    else:
-        webbrowser.open(url)
+    """Show the settings. Only ever one window of them."""
+    global opened
+    with opening:
+        handle = settings_window()
+        if handle:
+            user = ctypes.windll.user32
+            if user.IsIconic(handle):
+                user.ShowWindow(handle, 9)  # restore
+            user.SetForegroundWindow(handle)
+            return
+        if time.monotonic() - opened < 5:  # one is still on its way
+            return
+        opened = time.monotonic()
+        browser = app_browser()
+        if browser:
+            subprocess.Popen([browser, f"--app={url}", "--window-size=420,860"])
+        else:
+            webbrowser.open(url)
