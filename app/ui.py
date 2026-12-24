@@ -116,6 +116,8 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/measure":
             models.estimates(cfg, again=data.get("job", ""))
         elif self.path == "/save":
+            if "beep_volume" in data:  # let the new loudness be heard
+                threading.Thread(target=listener.beep, args=(900,), kwargs={"volume": data["beep_volume"]}, daemon=True).start()
             if "autostart" in data:
                 set_autostart(bool(data.pop("autostart")))
             cfg.update(data)
@@ -167,6 +169,6 @@ def open_window(url):
         opened = time.monotonic()
         browser = app_browser()
         if browser:
-            subprocess.Popen([browser, f"--app={url}", "--window-size=420,860"])
+            subprocess.Popen([browser, f"--app={url}", "--window-size=420,940"])
         else:
             webbrowser.open(url)

@@ -79,7 +79,9 @@
 <section><h2>General</h2>
 <label class="row" title="Which microphone to listen to"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V7a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zM6 12a6 6 0 0 0 12 0M12 18v3M9 21h6"/></svg>Microphone<select id="mic"></select></label>
 <label class="row" title="Windows notification when a note starts and saves"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>Popups<input type="checkbox" id="popups"></label>
-<label class="row" title="Sounds when a note starts and saves"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6"/></svg>Beeps<input type="checkbox" id="beeps"></label>
+<label class="row" title="Sound when a note starts"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6"/></svg>Start beep<input type="checkbox" id="beeps"></label>
+<label class="row" title="Sound when a note is saved"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16 12l2 2 3-4"/></svg>End beep<input type="checkbox" id="end_beep"></label>
+<label class="row" title="How loud the beeps are"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/></svg>Volume<input type="range" id="beep_volume" min="0" max="100"></label>
 <label class="row" title="Right: picks up quieter speech. Left: ignores more noise."><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Sensitivity<input type="range" id="sense" min="0" max="100"></label>
 <label class="row" title="Start listening when you log in"><svg viewBox="0 0 24 24"><path d="M4 12l8-8 8 8M6 10v10h12V10"/></svg>Start with Windows<input type="checkbox" id="autostart"></label>
 </section>
@@ -123,7 +125,7 @@
   function show(s) {
     cfg = s;
     for (const id of ["start_word", "end_phrase", "language", "forgotten_minutes"]) if (document.activeElement !== $(id)) $(id).value = s[id];
-    for (const id of ["tidy", "ai_check", "popups", "beeps", "autostart"]) $(id).checked = s[id];
+    for (const id of ["tidy", "ai_check", "popups", "beeps", "end_beep", "autostart"]) $(id).checked = s[id];
     if (document.activeElement !== $("sense")) $("sense").value = toSlider(s.min_loudness);
     $("open").textContent = s.folder;
     $("open").title = "Open " + s.folder;
@@ -133,6 +135,7 @@
     fill("ai_model", s.models.check, s.ai_model, "Automatic");
     delay("tidy", s.times.tidy);
     delay("check", s.times.check);
+    if (document.activeElement !== $("beep_volume")) $("beep_volume").value = s.beep_volume;
     const d = s.download;
     $("loading").hidden = s.ready && !d.active;
     $("loadtext").textContent = d.error ? "Retrying soon" : "Downloading " + d.percent + "%";
@@ -145,9 +148,10 @@
     $("statetext").textContent = tip;
   }
   for (const id of ["start_word", "end_phrase", "language"]) $(id).onchange = e => call("/save", { [id]: e.target.value.trim() });
-  for (const id of ["tidy", "ai_check", "popups", "beeps", "autostart"]) $(id).onchange = e => call("/save", { [id]: e.target.checked });
+  for (const id of ["tidy", "ai_check", "popups", "beeps", "end_beep", "autostart"]) $(id).onchange = e => call("/save", { [id]: e.target.checked });
   for (const id of ["mic", "model", "tidy_model", "ai_model"]) $(id).onchange = e => call("/save", { [id]: e.target.value });
   for (const job of ["tidy", "check"]) $(job + "time").onclick = e => { e.preventDefault(); call("/measure", { job }); };
+  $("beep_volume").onchange = e => call("/save", { beep_volume: +e.target.value });
   $("forgotten_minutes").onchange = e => call("/save", { forgotten_minutes: +e.target.value });
   $("sense").onchange = e => call("/save", { min_loudness: toLoud(+e.target.value) });
   $("power").onclick = () => call("/save", { listening: !cfg.listening });

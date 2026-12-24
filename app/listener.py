@@ -122,16 +122,18 @@ def recognise(samples, waiting):
     return text
 
 
-def beep(*tones):
-    if not cfg["beeps"]:
+def beep(*tones, on="beeps", volume=None):
+    """on names the setting that switches this sound off."""
+    if not cfg[on]:
         return
+    loudness = min(max(cfg["beep_volume"] if volume is None else volume, 0), 100) / 100
     rate = 44100
     # A short silence first: some speakers swallow the start of a sound while waking up.
     parts = [np.zeros(int(rate * 0.12))]
     for tone in tones:
         t = np.arange(int(rate * 0.22)) / rate
         fade = np.minimum(1, np.minimum(t, t[::-1]) / 0.01)
-        parts.append(0.5 * fade * np.sin(2 * np.pi * tone * t))
+        parts.append(loudness * fade * np.sin(2 * np.pi * tone * t))
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:
         w.setnchannels(1)
@@ -225,10 +227,10 @@ class Notes:
         self.text = None
         draft().unlink(missing_ok=True)
         if kept:
-            beep(700, 1100)
+            beep(700, 1100, on="end_beep")
             popup("Note saved")
         else:
-            beep(400, 300)
+            beep(400, 300, on="end_beep")
             popup("Looked like a mistake. Put in Rejected.md")
 
     def check_forgotten(self):

@@ -17,7 +17,9 @@ DEFAULTS = {
     "folder": str(HOME / "Documents" / "Voice Notes"),
     "language": "en",
     "popups": True,
-    "beeps": True,
+    "beeps": True,  # when a note starts
+    "end_beep": True,  # when it is saved or set aside
+    "beep_volume": 50,  # 0 to 100
     "min_loudness": 0.005,
     "pause_seconds": 0.8,
     "forgotten_minutes": 10,
