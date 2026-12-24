@@ -194,6 +194,8 @@ class Notes:
             beep(900)
 
     def announce(self):
+        global taking
+        taking = True
         if not self.announced:
             self.announced = True
             self.reminded = time.monotonic()  # the same word is still in the next look
@@ -221,6 +223,7 @@ class Notes:
                 masked = re.sub(end_pattern(), lambda m: " " * len(m[0]), said, flags=re.I)
                 start = re.search(phrase(cfg["start_word"]), masked, re.I)
                 if not start:
+                    taking = False  # an early look was wrong
                     self.announced = False
                     return
                 self.text, said = "", said[start.end():].lstrip(" ,.:;!?-")

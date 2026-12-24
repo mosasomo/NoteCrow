@@ -17,6 +17,7 @@ DEFAULTS = {
     "folder": str(HOME / "Documents" / "Voice Notes"),
     "language": "en",
     "popups": True,
+    "overlay": True,  # red dot in the corner while a note is open
     "beeps": True,  # when a note starts
     "end_beep": True,  # when it is saved or set aside
     "beep_volume": 50,  # 0 to 100

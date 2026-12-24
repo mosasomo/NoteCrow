@@ -37,6 +37,7 @@ On first run it downloads a speech model: about 1.3 GB with an NVIDIA card, abou
 ## Features
 
 - Works while you do something else: nothing takes focus
+- A glowing red dot in the corner while a note is open
 - Your own start word and end phrase
 - Pick the microphone and the models, and see how long each step takes
 - Tidies up "um", repeats and self-corrections (needs [Ollama](https://ollama.com))

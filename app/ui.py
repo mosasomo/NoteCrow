@@ -169,6 +169,6 @@ def open_window(url):
         opened = time.monotonic()
         browser = app_browser()
         if browser:
-            subprocess.Popen([browser, f"--app={url}", "--window-size=420,940"])
+            subprocess.Popen([browser, f"--app={url}", "--window-size=420,980"])
         else:
             webbrowser.open(url)

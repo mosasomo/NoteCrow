@@ -41,6 +41,7 @@ def main():
     import download
     import icon
     import listener
+    import overlay
     import ui
 
     first_run = not settings.CONFIG.exists()
@@ -53,6 +54,7 @@ def main():
     url = ui.serve()
     address_file.write_text(url)
     threading.Thread(target=listener.run, daemon=True).start()
+    threading.Thread(target=overlay.run, args=(lambda: listener.taking and listener.cfg["overlay"],), daemon=True).start()
 
     def quit_app(tray):
         tray.stop()

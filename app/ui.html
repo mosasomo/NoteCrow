@@ -78,6 +78,7 @@
 </section>
 <section><h2>General</h2>
 <label class="row" title="Which microphone to listen to"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V7a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zM6 12a6 6 0 0 0 12 0M12 18v3M9 21h6"/></svg>Microphone<select id="mic"></select></label>
+<label class="row" title="Glowing red dot in the top right corner while a note is open"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/></svg>Red dot<input type="checkbox" id="overlay"></label>
 <label class="row" title="Windows notification when a note starts and saves"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>Popups<input type="checkbox" id="popups"></label>
 <label class="row" title="Sound when a note starts"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6"/></svg>Start beep<input type="checkbox" id="beeps"></label>
 <label class="row" title="Sound when a note is saved"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16 12l2 2 3-4"/></svg>End beep<input type="checkbox" id="end_beep"></label>
@@ -125,7 +126,7 @@
   function show(s) {
     cfg = s;
     for (const id of ["start_word", "end_phrase", "language", "forgotten_minutes"]) if (document.activeElement !== $(id)) $(id).value = s[id];
-    for (const id of ["tidy", "ai_check", "popups", "beeps", "end_beep", "autostart"]) $(id).checked = s[id];
+    for (const id of ["tidy", "ai_check", "overlay", "popups", "beeps", "end_beep", "autostart"]) $(id).checked = s[id];
     if (document.activeElement !== $("sense")) $("sense").value = toSlider(s.min_loudness);
     $("open").textContent = s.folder;
     $("open").title = "Open " + s.folder;
@@ -149,7 +150,7 @@
     $("statetext").title = s.taking ? `Say "${s.end_phrase}" to save it` : "";
   }
   for (const id of ["start_word", "end_phrase", "language"]) $(id).onchange = e => call("/save", { [id]: e.target.value.trim() });
-  for (const id of ["tidy", "ai_check", "popups", "beeps", "end_beep", "autostart"]) $(id).onchange = e => call("/save", { [id]: e.target.checked });
+  for (const id of ["tidy", "ai_check", "overlay", "popups", "beeps", "end_beep", "autostart"]) $(id).onchange = e => call("/save", { [id]: e.target.checked });
   for (const id of ["mic", "model", "tidy_model", "ai_model"]) $(id).onchange = e => call("/save", { [id]: e.target.value });
   for (const job of ["tidy", "check"]) $(job + "time").onclick = e => { e.preventDefault(); call("/measure", { job }); };
   $("beep_volume").onchange = e => call("/save", { beep_volume: +e.target.value });
