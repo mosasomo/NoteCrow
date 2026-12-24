@@ -7,10 +7,10 @@ It runs on your PC, using the speech engine and model [OpenWhispr](https://openw
 
 ## Install
 1. Install OpenWhispr and download a local Whisper model in it.
-2. Download this project (**Code → Download ZIP**) and unzip it.
-3. Double-click `install.bat`.
+2. Download `SayNote.exe`, put it where you want to keep it, and run it.
 
-Python is installed for you if it is missing. Open **Say Note** from the Start menu to change settings.
+It sits in the tray by the clock and starts with Windows. Right-click the icon for **Settings** or **Exit**.
+Windows may warn about an unknown publisher: choose **More info, Run anyway**.
 
 ## Settings
 Start word, end phrase, language, notes folder (an Obsidian vault works), auto-save time, popups, beeps,
@@ -26,4 +26,7 @@ Words outside a note are discarded. An unfinished note is kept in the notes fold
 - A forgotten note saves itself after 10 minutes of silence (adjustable).
 
 ## Uninstall
-Double-click `uninstall.bat`. Notes and settings are kept.
+Turn off **Start with Windows** in Settings, choose **Exit**, and delete the exe. Notes are kept.
+
+## Build
+With Python 3.10 or newer: `powershell -ExecutionPolicy Bypass -File build.ps1`

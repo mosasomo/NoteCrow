@@ -3,7 +3,7 @@
 Speech is transcribed on this PC with OpenWhispr's engine and model. Audio is never
 written to disk, and words outside a note are thrown away.
 """
-import collections, io, json, os, queue, re, socket, subprocess, sys, threading, time
+import collections, io, json, os, queue, re, socket, subprocess, threading, time
 import urllib.request, uuid, wave, winsound
 from pathlib import Path
 
@@ -94,9 +94,22 @@ def transcribe(samples):
 
 
 def beep(*tones):
-    if cfg["beeps"]:
-        for tone in tones:
-            winsound.Beep(tone, 110)
+    if not cfg["beeps"]:
+        return
+    rate = 44100
+    # A short silence first: some speakers swallow the start of a sound while waking up.
+    parts = [np.zeros(int(rate * 0.12))]
+    for tone in tones:
+        t = np.arange(int(rate * 0.22)) / rate
+        fade = np.minimum(1, np.minimum(t, t[::-1]) / 0.01)
+        parts.append(0.5 * fade * np.sin(2 * np.pi * tone * t))
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes((np.concatenate(parts) * 32767).astype(np.int16).tobytes())
+    winsound.PlaySound(buf.getvalue(), winsound.SND_MEMORY)
 
 
 def popup(message):
@@ -134,6 +147,20 @@ class Notes:
     def __init__(self):
         self.text = None  # None while not taking a note
         self.heard = 0.0
+        self.announced = False
+
+    def announce(self):
+        if not self.announced:
+            self.announced = True
+            beep(900)
+            popup(f"Taking a note. Say {cfg['end_phrase']} to save.")
+
+    def peek(self, said):
+        """Words heard so far in speech that is still going on: beep early."""
+        if self.text is None:
+            masked = re.sub(end_pattern(), " ", said, flags=re.I)
+            if re.search(phrase(cfg["start_word"]), masked, re.I):
+                self.announce()
 
     def hear(self, said):
         self.heard = time.monotonic()
@@ -143,10 +170,11 @@ class Notes:
                 masked = re.sub(end_pattern(), lambda m: " " * len(m[0]), said, flags=re.I)
                 start = re.search(phrase(cfg["start_word"]), masked, re.I)
                 if not start:
+                    self.announced = False
                     return
                 self.text, said = "", said[start.end():].lstrip(" ,.:;!?-")
-                beep(900)
-                popup(f"Taking a note. Say {cfg['end_phrase']} to save.")
+                self.announce()
+                self.announced = False
             joined = f"{self.text} {said}".strip()
             end = re.search(end_pattern(), joined, re.I)
             if not end:
@@ -187,6 +215,8 @@ def chunks(blocks):
         speech.append(block)
         quiet = 0 if loud else quiet + 1
         voiced += loud
+        if len(speech) in (50, 100) and voiced >= 7:  # 1.5 and 3 seconds in
+            yield "so far", np.concatenate(speech)
         if quiet * BLOCK >= cfg["pause_seconds"] * RATE or len(speech) * BLOCK >= 20 * RATE:
             if voiced >= 7:  # ignore clicks
                 yield np.concatenate(speech)
@@ -206,14 +236,9 @@ def microphone():
                 raise RuntimeError("Microphone stopped")
 
 
-def main():
+def run():
+    """Listen until the program ends."""
     global cfg
-    lock = socket.socket()
-    try:
-        lock.bind(("127.0.0.1", settings.LISTENER_PORT))  # one listener at a time
-    except OSError:
-        sys.exit("Already listening.")
-    lock.listen()  # lets the settings window see that we are running
     notes = Notes()
     if draft().exists():  # left over from last time
         notes.text = draft().read_text(encoding="utf-8")
@@ -249,19 +274,15 @@ def main():
     threading.Thread(target=watch_settings, daemon=True).start()
     threading.Thread(target=record, daemon=True).start()
     beep(600, 900)
-    try:
-        while True:
-            try:
-                chunk = sound.get(timeout=5)
+    while True:
+        try:
+            chunk = sound.get(timeout=5)
+            if isinstance(chunk, tuple):  # an early look, skipped if we are behind
+                if notes.text is None and sound.empty():
+                    notes.peek(transcribe(chunk[1]))
+            else:
                 notes.hear(transcribe(chunk))
-            except queue.Empty:
-                notes.check_forgotten()
-            except Exception as error:
-                print("Transcription:", error)
-    finally:
-        if server:
-            server.terminate()
-
-
-if __name__ == "__main__":
-    main()
+        except queue.Empty:
+            notes.check_forgotten()
+        except Exception as error:
+            print("Transcription:", error)

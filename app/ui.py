@@ -1,5 +1,5 @@
-"""The settings window: a tiny local web page shown in an Edge app window."""
-import json, os, secrets, socket, subprocess, sys, threading, time, webbrowser, winreg
+"""The settings window: a tiny local web page shown in a browser app window."""
+import json, os, secrets, subprocess, sys, tempfile, threading, webbrowser, winreg
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -7,41 +7,42 @@ import settings
 
 APP = Path(__file__).resolve().parent
 TOKEN = secrets.token_urlsafe(24)
-STARTUP = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Startup/Say Note.lnk"
-pythonw = Path(sys.executable).with_name("pythonw.exe")
-last_seen = time.monotonic()
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 
-def running():
-    with socket.socket() as s:
-        s.settimeout(0.3)
-        return s.connect_ex(("127.0.0.1", settings.LISTENER_PORT)) == 0
+def command(*args):
+    """How to start this program again, packaged or from source."""
+    own = [sys.executable] if getattr(sys, "frozen", False) else \
+        [str(Path(sys.executable).with_name("pythonw.exe")), str(APP / "app.py")]
+    return own + list(args)
 
 
-def start_listener():
-    if not running():
-        subprocess.Popen([str(pythonw), str(APP / "saynote.py")], cwd=APP,
-                         creationflags=subprocess.DETACHED_PROCESS)
+def autostart():
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
+            return bool(winreg.QueryValueEx(key, "SayNote")[0])
+    except OSError:
+        return False
 
 
 def set_autostart(on):
-    if not on:
-        STARTUP.unlink(missing_ok=True)
-        return
-    q = lambda p: str(p).replace("'", "''")
-    script = (f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{q(STARTUP)}');"
-              f"$s.TargetPath='{q(pythonw)}';$s.Arguments='\"{q(APP / 'saynote.py')}\"';"
-              f"$s.WorkingDirectory='{q(APP)}';$s.Save()")
-    subprocess.run(["powershell", "-NoProfile", "-Command", script],
-                   creationflags=subprocess.CREATE_NO_WINDOW)
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
+        if on:
+            winreg.SetValueEx(key, "SayNote", 0, winreg.REG_SZ, subprocess.list2cmdline(command()))
+        else:
+            try:
+                winreg.DeleteValue(key, "SayNote")
+            except OSError:
+                pass
 
 
 def pick_folder(current):
-    code = ("import sys,tkinter as t,tkinter.filedialog as f;r=t.Tk();r.withdraw();"
-            "r.attributes('-topmost',1);"
-            "sys.stdout.buffer.write(f.askdirectory(initialdir=sys.argv[1]).encode())")
-    out = subprocess.run([str(pythonw), "-c", code, current], capture_output=True).stdout.decode()
-    return str(Path(out)) if out else current
+    with tempfile.TemporaryDirectory() as temp:
+        result = Path(temp) / "folder.txt"
+        subprocess.run(command("--pick", current, str(result)),
+                       env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})
+        chosen = result.read_text(encoding="utf-8") if result.exists() else ""
+    return str(Path(chosen)) if chosen else current
 
 
 def app_browser():
@@ -65,7 +66,7 @@ def app_browser():
 
 def state():
     cfg = settings.load()
-    return {**cfg, "autostart": STARTUP.exists(), "running": running(),
+    return {**cfg, "autostart": autostart(), "running": True,
             "ready": bool(settings.engine() and settings.model(cfg))}
 
 
@@ -82,11 +83,9 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        global last_seen
         if self.path == f"/?t={TOKEN}":
             return self.reply(200, (APP / "ui.html").read_text(encoding="utf-8"), "text/html")
         if self.path == "/state" and self.headers.get("X-Token") == TOKEN:
-            last_seen = time.monotonic()
             return self.reply(200, json.dumps(state()))
         self.reply(404, "{}")
 
@@ -105,27 +104,19 @@ class Handler(BaseHTTPRequestHandler):
             if "autostart" in data:
                 set_autostart(bool(data.pop("autostart")))
             cfg.update(data)
-            if data.get("listening"):
-                start_listener()
         settings.save(cfg)
         self.reply(200, json.dumps(state()))
 
 
-def main():
+def serve():
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    if settings.load()["listening"]:
-        start_listener()
-    url = f"http://127.0.0.1:{server.server_port}/?t={TOKEN}"
+    return f"http://127.0.0.1:{server.server_port}/?t={TOKEN}"
+
+
+def open_window(url):
     browser = app_browser()
     if browser:
         subprocess.Popen([browser, f"--app={url}", "--window-size=380,660"])
     else:
         webbrowser.open(url)
-    # Quit once the window has been closed (a minimised window still checks in once a minute).
-    while time.monotonic() - last_seen < 90:
-        time.sleep(5)
-
-
-if __name__ == "__main__":
-    main()
