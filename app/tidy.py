@@ -34,7 +34,8 @@ def engine():
 
 
 def post(port, text):
-    body = {"messages": [{"role": "user", "content": text}], "temperature": 0, "max_tokens": 3000}
+    body = {"messages": [{"role": "user", "content": text}], "temperature": 0, "max_tokens": 3000,
+            "chat_template_kwargs": {"enable_thinking": False}}  # otherwise the answer comes back empty
     request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",
                                      json.dumps(body).encode(), {"Content-Type": "application/json"})
     with urllib.request.urlopen(request, timeout=200) as response:
