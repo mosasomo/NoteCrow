@@ -6,7 +6,7 @@
 
 <p align="center">
   Hands-free voice notes for Windows. Say it, and it is written down.<br>
-  No alt-tabbing or taking focus
+  No opening apps or switching tabs
 </p>
 
 <p align="center">
