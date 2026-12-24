@@ -32,7 +32,7 @@ Click **More info → Run anyway**.
 
 Right-click the tray icon for **Settings** or **Exit**.
 
-On first run it downloads a speech model: about 1.3 GB with an NVIDIA card, about 200 MB without (more mistakes).
+On first run it downloads a speech model: about 1.3 GB with an NVIDIA card, about 200 MB without (but less accurate).
 
 ## Features
 
