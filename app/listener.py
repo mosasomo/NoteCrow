@@ -3,7 +3,7 @@
 Speech is transcribed on this PC with OpenWhispr's engine and model. Audio is never
 written to disk, and words outside a note are thrown away.
 """
-import collections, io, json, os, queue, re, socket, subprocess, threading, time
+import collections, contextlib, io, json, os, queue, re, socket, sqlite3, subprocess, threading, time
 import urllib.request, uuid, wave, winsound
 from pathlib import Path
 
@@ -83,7 +83,27 @@ def engine_port():
     raise RuntimeError("The speech engine did not start")
 
 
-def transcribe(samples):
+def known_words():
+    """Names and words OpenWhispr has been taught or has learned, if it is installed."""
+    path = Path(os.environ["APPDATA"]) / "open-whispr" / "transcriptions.db"
+    if not settings.USE_OPENWHISPR or not path.is_file():
+        return []
+    try:
+        with contextlib.closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=1)) as db:
+            rows = db.execute("select word from custom_dictionary where deleted_at is null "
+                              "order by id desc limit 50").fetchall()
+        return [word for (word,) in rows]
+    except sqlite3.Error:
+        return []
+
+
+def transcribe(samples, whole=False):
+    """whole: a finished note in one go, without the example sentence steering the words."""
+    start, end, words = cfg["start_word"], cfg["end_phrase"], known_words()
+    if whole:
+        hint = ", ".join([start, end] + words) + "."
+    else:
+        hint = (", ".join(words) + ". " if words else "") + f"{start}, buy milk. {end}."
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:
         w.setnchannels(1)
@@ -93,7 +113,7 @@ def transcribe(samples):
     mark = uuid.uuid4().hex
     body = b""
     for name, value in (("response_format", "json"), ("language", cfg["language"]),
-                        ("prompt", f"{cfg['start_word']}, buy milk. {cfg['end_phrase']}.")):
+                        ("prompt", hint)):
         body += f'--{mark}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode()
     body += (f'--{mark}\r\nContent-Disposition: form-data; name="file"; filename="a.wav"\r\n'
              "Content-Type: audio/wav\r\n\r\n").encode() + buf.getvalue() + f"\r\n--{mark}--\r\n".encode()
@@ -186,6 +206,38 @@ class Notes:
         self.heard = 0.0
         self.announced = False
         self.reminded = 0.0
+        self.audio = None  # the note's speech, held in memory only; None if not usable
+
+    def keep_audio(self, samples):
+        if self.audio is None or samples is None:
+            return
+        self.audio.append(samples)
+        if sum(map(len, self.audio)) > 600 * RATE:  # too long to do again in one go
+            self.audio = None
+
+    def whole(self, pieced, ended):
+        """Transcribe the finished note in one go: more context, better words.
+        Falls back to the pieces if the result does not line up with them."""
+        if not self.audio:
+            return pieced
+        try:
+            start = time.monotonic()
+            full = transcribe(np.concatenate(self.audio), whole=True)
+            log(f"whole note again in {time.monotonic() - start:.2f}s")
+        except Exception as error:
+            print("Transcription:", error)
+            return pieced
+        masked = re.sub(end_pattern(), lambda m: " " * len(m[0]), full, flags=re.I)
+        said = re.search(phrase(cfg["start_word"]), masked, re.I)
+        if not said:
+            return pieced
+        body = full[said.end():].lstrip(" ,.:;!?-")
+        end = re.search(end_pattern(), body, re.I)
+        if end:
+            body = body[: end.start()]
+        elif ended:
+            return pieced
+        return body if 0.7 * len(pieced) <= len(body) <= 1.5 * len(pieced) + 20 else pieced
 
     def remind(self, said):
         """The start word during a note: a short beep says one is already open."""
@@ -212,11 +264,14 @@ class Notes:
         else:
             self.remind(said)
 
-    def hear(self, said):
+    def hear(self, said, samples=None):
         global taking
         self.heard = time.monotonic()
         if self.text is not None and not re.search(end_pattern(), said, re.I):
             self.remind(said)
+        if not said and self.text is not None:
+            self.keep_audio(samples)
+        first = True  # a second note in the same stretch of speech cannot reuse its audio
         while said:
             if self.text is None:
                 # Blank out end phrases, so the start word inside one does not count.
@@ -227,8 +282,12 @@ class Notes:
                     self.announced = False
                     return
                 self.text, said = "", said[start.end():].lstrip(" ,.:;!?-")
+                self.audio = [] if first else None
                 self.announce()
                 self.announced = False
+            if first:
+                self.keep_audio(samples)
+                first = False
             joined = f"{self.text} {said}".strip()
             end = re.search(end_pattern(), joined, re.I)
             if not end:
@@ -243,8 +302,8 @@ class Notes:
     def finish(self, text=None):
         global taking
         taking = False
-        kept = save(self.text if text is None else text)
-        self.text = None
+        kept = save(self.whole(self.text if text is None else text, ended=text is not None))
+        self.text = self.audio = None
         draft().unlink(missing_ok=True)
         if kept:
             beep(700, 1100, on="end_beep")
@@ -360,7 +419,7 @@ def run():
                 if sound.empty():
                     notes.peek(recognise(chunk[1], sound.qsize()))
             else:
-                notes.hear(recognise(chunk, sound.qsize()))
+                notes.hear(recognise(chunk, sound.qsize()), chunk)
         except queue.Empty:
             notes.check_forgotten()
         except Exception as error:
