@@ -11,6 +11,7 @@ import numpy as np
 
 import aicheck
 import download
+import learn
 import settings
 import tidy
 
@@ -197,7 +198,16 @@ def save(text):
     gap = "\n" if path.exists() and path.stat().st_size else ""
     with path.open("a", encoding="utf-8") as f:
         f.write(f"{gap}{text}\n")
+    if keep:
+        learn.added(path, f"{gap}{text}\n")
     return keep
+
+
+def learn_fixes():
+    words = learn.check(Path(cfg["folder"]) / "Notes.md", known_words())
+    if words:
+        log(f"learned {len(words)} word(s) from a fix")  # never the words themselves
+        popup("Learned: " + ", ".join(words))
 
 
 class Notes:
@@ -407,6 +417,10 @@ def run():
         while True:
             time.sleep(1)
             cfg = settings.load()
+            try:
+                learn_fixes()
+            except Exception as error:  # must not stop the settings being watched
+                print("Learning:", error)
 
     threading.Thread(target=watch_settings, daemon=True).start()
     threading.Thread(target=download.ensure, args=(lambda: cfg,), daemon=True).start()
